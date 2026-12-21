@@ -21,6 +21,8 @@ from src.recurring_sales_model.gui.streamlit.utils_format import (
 
 def _render_monthly_profit_chart(
         monthly_df: pd.DataFrame,
+        first_break_even_month: int | None,
+        sustained_break_even_month: int | None,
 ) -> None:
     # --- PREPARE CHART DATA
 
@@ -45,7 +47,10 @@ def _render_monthly_profit_chart(
 
     # --- BUILD CHART
 
-    st.markdown("##### Monthly Profit")
+    st.markdown("##### Monthly Profit Forecast")
+
+    month_min = int(monthly_df["month"].min())
+    month_max = int(monthly_df["month"].max())
 
     chart = (
         alt.Chart(chart_df)
@@ -53,8 +58,12 @@ def _render_monthly_profit_chart(
         .encode(
             x=alt.X(
                 "month:Q",
-                title="Month",
-                axis=alt.Axis(format="d"),
+                title="Model Month",
+                scale=alt.Scale(
+                    domain=[month_min, month_max],
+                    nice=False,
+                ),
+                axis=alt.Axis(format="d", tickMinStep=1),
             ),
             y=alt.Y(
                 "amount:Q",
@@ -99,11 +108,105 @@ def _render_monthly_profit_chart(
         )
     )
 
+    zero_ebitda_line = (
+        alt.Chart(pd.DataFrame({"amount": [0]}))
+        .mark_rule(
+            color="#777777",
+            strokeDash=[5, 5],
+            strokeWidth=1.2,
+        )
+        .encode(y="amount:Q")
+    )
+
+    events: list[dict[str, object]] = []
+    if (
+            first_break_even_month is not None
+            and first_break_even_month == sustained_break_even_month
+    ):
+        result = monthly_df.loc[
+            monthly_df["month"] == first_break_even_month
+        ].iloc[0]
+        events.append({
+            "month": int(result["month"]),
+            "ebitda": float(result["ebitda"]),
+            "event": "First and sustained EBITDA break-even",
+            "label": (
+                f"First & sustained: Month {int(result['month'])} "
+                f"(${result['ebitda']:,.0f})"
+            ),
+        })
+    else:
+        for month, event, short_label in (
+            (
+                first_break_even_month,
+                "First EBITDA break-even",
+                "First",
+            ),
+            (
+                sustained_break_even_month,
+                "Sustained EBITDA break-even",
+                "Sustained",
+            ),
+        ):
+            if month is None:
+                continue
+            result = monthly_df.loc[
+                monthly_df["month"] == month
+            ].iloc[0]
+            events.append({
+                "month": int(result["month"]),
+                "ebitda": float(result["ebitda"]),
+                "event": event,
+                "label": (
+                    f"{short_label}: Month {int(result['month'])} "
+                    f"(${result['ebitda']:,.0f})"
+                ),
+            })
+
+    chart = chart + zero_ebitda_line
+    if events:
+        event_df = pd.DataFrame(events)
+        markers = (
+            alt.Chart(event_df)
+            .mark_point(
+                filled=True,
+                color="#6B21A8",
+                size=100,
+            )
+            .encode(
+                x="month:Q",
+                y="ebitda:Q",
+                tooltip=[
+                    alt.Tooltip("event:N", title="Break-even Event"),
+                    alt.Tooltip("month:Q", title="Model Month", format="d"),
+                    alt.Tooltip("ebitda:Q", title="Monthly EBITDA", format="$,.0f"),
+                ],
+            )
+        )
+        marker_labels = (
+            alt.Chart(event_df)
+            .mark_text(
+                align="left",
+                baseline="bottom",
+                dx=7,
+                dy=-8,
+                fontSize=10,
+                fontWeight="bold",
+                color="#4B1D6B",
+            )
+            .encode(
+                x="month:Q",
+                y="ebitda:Q",
+                text="label:N",
+            )
+        )
+        chart = chart + markers + marker_labels
+
     # --- FORMAT CHART
 
     chart = format_chart(
         chart,
-        height=360,
+        height=350,
     )
 
     # --- RENDER CHART
@@ -120,7 +223,7 @@ def _render_break_even_chart(
         reference_break_even_units: int | None,
 ) -> None:
     st.markdown(
-        f"##### EBITDA Break-even • Month {reference_month}"
+        "##### EBITDA Sensitivity to Active Unit Volume"
     )
 
     df = pd.DataFrame(
@@ -268,6 +371,7 @@ def _render_break_even_chart(
 
     chart = format_chart(
         chart,
+        height=350,
     )
 
     # --- RENDER CHART
@@ -284,12 +388,11 @@ def _render_monthly_break_even_chart(
         first_break_even_month: int | None,
         sustained_break_even_month: int | None,
 ) -> None:
-    st.markdown(
-        "##### Forecast Units vs. Break-even"
-    )
+    st.markdown("##### Forecast Units vs. Break-even")
 
-    chart_df = pd.DataFrame(
-        {
+    chart_rows: list[dict[str, object]] = []
+    for result in monthly_break_even_results:
+        shared_values = {
             "month": result.month,
             "active_units": result.active_units,
             "break_even_units": result.break_even_units,
@@ -301,8 +404,20 @@ def _render_monthly_break_even_chart(
                 else None
             ),
         }
-        for result in monthly_break_even_results
-    )
+        chart_rows.extend((
+            {
+                **shared_values,
+                "series": "Forecast Active Units",
+                "units": result.active_units,
+            },
+            {
+                **shared_values,
+                "series": "Required Break-even Units",
+                "units": result.break_even_units,
+            },
+        ))
+
+    chart_data = pd.DataFrame(chart_rows)
 
     tooltip = [
         alt.Tooltip("month:Q", title="Model Month", format="d"),
@@ -346,23 +461,29 @@ def _render_monthly_break_even_chart(
         legend=alt.Legend(orient="bottom"),
     )
 
-    chart_data = chart_df.melt(
-        id_vars=[
-            "month",
-            "active_units",
-            "break_even_units",
-            "monthly_sga",
-            "ebitda",
-            "unit_difference",
-        ],
-        value_vars=["active_units", "break_even_units"],
-        var_name="series",
-        value_name="units",
+    units_min = min(
+        0,
+        min(result.active_units for result in monthly_break_even_results),
+        min(
+            (
+                result.break_even_units
+                for result in monthly_break_even_results
+                if result.break_even_units is not None
+            ),
+            default=0,
+        ),
     )
-    chart_data["series"] = chart_data["series"].replace({
-        "active_units": "Forecast Active Units",
-        "break_even_units": "Required Break-even Units",
-    })
+    units_max = max(
+        max(result.active_units for result in monthly_break_even_results),
+        max(
+            (
+                result.break_even_units
+                for result in monthly_break_even_results
+                if result.break_even_units is not None
+            ),
+            default=0,
+        ),
+    )
 
     forecast_line = (
         alt.Chart(chart_data)
@@ -374,11 +495,16 @@ def _render_monthly_break_even_chart(
             x=alt.X(
                 "month:Q",
                 title="Model Month",
+                scale=alt.Scale(
+                    domain=[1, inputs.model_period_months],
+                    nice=False,
+                ),
                 axis=alt.Axis(format="d", tickMinStep=1),
             ),
             y=alt.Y(
                 "units:Q",
                 title="Active Units",
+                scale=alt.Scale(domain=[units_min, units_max]),
                 axis=alt.Axis(format=",d"),
             ),
             color=color,
@@ -400,11 +526,16 @@ def _render_monthly_break_even_chart(
             x=alt.X(
                 "month:Q",
                 title="Model Month",
+                scale=alt.Scale(
+                    domain=[1, inputs.model_period_months],
+                    nice=False,
+                ),
                 axis=alt.Axis(format="d", tickMinStep=1),
             ),
             y=alt.Y(
                 "units:Q",
                 title="Active Units",
+                scale=alt.Scale(domain=[units_min, units_max]),
                 axis=alt.Axis(format=",d"),
             ),
             color=color,
@@ -508,24 +639,6 @@ def _render_monthly_break_even_chart(
 
     chart = format_chart(chart, height=350)
     st.altair_chart(chart, width="stretch")
-    st.caption(
-        "With positive gross profit per unit, months below the requirement "
-        "have negative EBITDA and months at or above it have nonnegative "
-        "EBITDA. An SG&A increase can reverse an earlier crossing; sustained "
-        "break-even applies only through the forecast end."
-    )
-    if (
-            inputs.gross_profit_per_unit <= 0
-            and any(
-        result.monthly_sga == 0
-        for result in monthly_break_even_results
-    )
-    ):
-        st.caption(
-            "When SG&A is zero and gross profit per unit is nonpositive, "
-            "the zero-unit threshold represents zero-volume feasibility; "
-            "additional units can produce negative EBITDA."
-        )
 
 
 def render_financial_charts(
@@ -547,27 +660,54 @@ def render_financial_charts(
         with col_profit:
             _render_monthly_profit_chart(
                 monthly_df=monthly_df,
+                first_break_even_month=first_break_even_month,
+                sustained_break_even_month=sustained_break_even_month,
             )
 
-        # with col_break_even:
-            # _render_break_even_chart(
-            #     break_even_results=break_even_results,
-            #     reference_month=reference_month,
-            #     reference_break_even_units=reference_break_even_units,
-            # )
-
-        # st.write("")
-        # st.divider()
-
-        # col21, col22 = st.columns(
-          #   [1, 1],
-           #  gap=COL_GAP_SIZE,
-        # )
-
-        with col_break_even:  # col21:
+        with col_break_even:
             _render_monthly_break_even_chart(
                 inputs=inputs,
                 monthly_break_even_results=monthly_break_even_results,
                 first_break_even_month=first_break_even_month,
                 sustained_break_even_month=sustained_break_even_month,
             )
+
+    st.caption(
+        "With positive gross profit per unit, break-even occurs when "
+        "forecast active units meet or exceed the required volume. "
+        "Sustained break-even indicates nonnegative monthly EBITDA through "
+        "the end of the forecast."
+    )
+    if (
+            inputs.gross_profit_per_unit <= 0
+            and any(
+                result.monthly_sga == 0
+                for result in monthly_break_even_results
+            )
+    ):
+        st.caption(
+            "When SG&A is zero and gross profit per unit is nonpositive, "
+            "the zero-unit threshold represents zero-volume feasibility; "
+            "additional units can produce negative EBITDA."
+        )
+
+    reference_sga = float(
+        monthly_df.loc[
+            monthly_df["month"] == reference_month,
+            "sga",
+        ].iloc[0]
+    )
+    with st.expander(
+            "Volume-Based Break-even Sensitivity Analysis",
+            expanded=False,
+    ):
+        st.caption(
+            "Hypothetical monthly EBITDA at different active-unit volumes, "
+            f"holding monthly SG&A constant at ${reference_sga:,.0f}, "
+            f"based on Model Month {reference_month}."
+        )
+        _render_break_even_chart(
+            break_even_results=break_even_results,
+            reference_month=reference_month,
+            reference_break_even_units=reference_break_even_units,
+        )

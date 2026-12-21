@@ -42,16 +42,16 @@ def render_metrics(
     )
 
     st.markdown(
-        f"#### Volume-Based Break-even — Month {reference_month}"
+        "#### Break-even Volume at Ending Operating Expenses"
     )
     st.caption(
-        "Break-even volume and sales are calculated using the "
-        "operating expenses applicable to the reference month."
+        "Required monthly sales and active units to cover the operating "
+        f"expense level at the end of the forecast (Month {reference_month})."
     )
 
     col21, col22, col23 = st.columns(3, gap=COL_GAP_SIZE)
     col21.metric(
-        "Reference Monthly SG&A",
+        "Ending Monthly SG&A",
         f"${reference_sga:,.0f}",
         help=(
             f"Monthly SG&A applicable to model month {reference_month}."
@@ -59,7 +59,7 @@ def render_metrics(
         border=True,
     )
     col22.metric(
-        "Break-even Active Units",
+        "Required Active Units",
         (
             f"{reference_break_even_units:,}"
             if reference_break_even_units is not None
@@ -72,7 +72,7 @@ def render_metrics(
         border=True,
     )
     col23.metric(
-        "Break-even Monthly Sales",
+        "Required Monthly Sales",
         (
             f"${reference_break_even_sales:,.0f}"
             if reference_break_even_sales is not None
