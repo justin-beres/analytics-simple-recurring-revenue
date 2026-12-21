@@ -549,22 +549,22 @@ def render_financial_charts(
                 monthly_df=monthly_df,
             )
 
-        with col_break_even:
-            _render_break_even_chart(
-                break_even_results=break_even_results,
-                reference_month=reference_month,
-                reference_break_even_units=reference_break_even_units,
-            )
+        # with col_break_even:
+            # _render_break_even_chart(
+            #     break_even_results=break_even_results,
+            #     reference_month=reference_month,
+            #     reference_break_even_units=reference_break_even_units,
+            # )
 
         # st.write("")
-        st.divider()
+        # st.divider()
 
-        col21, col22 = st.columns(
-            [1, 1],
-            gap=COL_GAP_SIZE,
-        )
+        # col21, col22 = st.columns(
+          #   [1, 1],
+           #  gap=COL_GAP_SIZE,
+        # )
 
-        with col21:
+        with col_break_even:  # col21:
             _render_monthly_break_even_chart(
                 inputs=inputs,
                 monthly_break_even_results=monthly_break_even_results,
