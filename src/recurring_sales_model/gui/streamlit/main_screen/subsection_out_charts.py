@@ -652,8 +652,8 @@ def render_financial_charts(
         sustained_break_even_month: int | None,
 ) -> None:
     with st.container(border=True):
-        col_profit, col_break_even = st.columns(
-            [1, 1],
+        col_profit, col_break_even, col1 = st.columns(
+            [1, 1, 1],
             gap=COL_GAP_SIZE,
         )
 
@@ -672,42 +672,45 @@ def render_financial_charts(
                 sustained_break_even_month=sustained_break_even_month,
             )
 
-    st.caption(
-        "With positive gross profit per unit, break-even occurs when "
-        "forecast active units meet or exceed the required volume. "
-        "Sustained break-even indicates nonnegative monthly EBITDA through "
-        "the end of the forecast."
-    )
-    if (
-            inputs.gross_profit_per_unit <= 0
-            and any(
-                result.monthly_sga == 0
-                for result in monthly_break_even_results
-            )
-    ):
         st.caption(
-            "When SG&A is zero and gross profit per unit is nonpositive, "
-            "the zero-unit threshold represents zero-volume feasibility; "
-            "additional units can produce negative EBITDA."
+            "With positive gross profit per unit, break-even occurs when "
+            "forecast active units meet or exceed the required volume. "
+            "Sustained break-even indicates nonnegative monthly EBITDA through "
+            "the end of the forecast."
+        )
+        if (
+                inputs.gross_profit_per_unit <= 0
+                and any(
+                    result.monthly_sga == 0
+                    for result in monthly_break_even_results
+                )
+        ):
+            st.caption(
+                "When SG&A is zero and gross profit per unit is nonpositive, "
+                "the zero-unit threshold represents zero-volume feasibility; "
+                "additional units can produce negative EBITDA."
+            )
+
+        reference_sga = float(
+            monthly_df.loc[
+                monthly_df["month"] == reference_month,
+                "sga",
+            ].iloc[0]
         )
 
-    reference_sga = float(
-        monthly_df.loc[
-            monthly_df["month"] == reference_month,
-            "sga",
-        ].iloc[0]
-    )
-    with st.expander(
-            "Volume-Based Break-even Sensitivity Analysis",
-            expanded=False,
-    ):
-        st.caption(
-            "Hypothetical monthly EBITDA at different active-unit volumes, "
-            f"holding monthly SG&A constant at ${reference_sga:,.0f}, "
-            f"based on Model Month {reference_month}."
-        )
-        _render_break_even_chart(
-            break_even_results=break_even_results,
-            reference_month=reference_month,
-            reference_break_even_units=reference_break_even_units,
-        )
+        # col1, _ = st.columns(2, gap="large")
+        with col1:
+            # with st.expander(
+            #        "Volume-Based Break-even Sensitivity Analysis",
+            #        expanded=False,
+            #):
+            _render_break_even_chart(
+                break_even_results=break_even_results,
+                reference_month=reference_month,
+                reference_break_even_units=reference_break_even_units,
+            )
+            st.caption(
+                "Hypothetical monthly EBITDA at different active-unit volumes, "
+                f"holding monthly SG&A constant at ${reference_sga:,.0f}, "
+                f"based on Model Month {reference_month}."
+            )
