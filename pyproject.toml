@@ -16,4 +16,8 @@ dependencies = [
 dev = ["pytest"]
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["."]
+include = ["src*"]
+
+[tool.setuptools.package-data]
+"src.recurring_sales_model" = ["gui/streamlit/static/favicon.ico"]
