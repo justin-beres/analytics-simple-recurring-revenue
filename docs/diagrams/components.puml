@@ -1,0 +1,58 @@
+@startuml
+title Recurring Sales Financial Model — component dependencies
+left to right direction
+skinparam componentStyle uml2
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam linetype ortho
+
+package "Streamlit application" as UI {
+  [Script entry\nmain.py] as Entry
+  [Page setup\napp.py] as App
+  [Main-page orchestration and tables\nmain_page_renderer.py] as Page
+
+  package "Input collection" {
+    [Input controls\nsubsection_inputs.py] as Inputs
+    [SG&A controls\nsubsection_inputs_sga.py] as SgaInputs
+  }
+
+  package "Result presentation" {
+    [Metric cards\nsubsection_out_metric_cards.py] as Metrics
+    [Break-even scenario helper\ncall_use_cases.py] as ViewHelpers
+    [Charts\nsubsection_out_charts.py] as Charts
+  }
+
+  [Formatting helpers\nutils_chart.py / utils_format.py] as Formatting
+}
+
+package "Analytical model" as Model {
+  [Calculation functions\ncalculations.py] as Calculations
+  [Input and result records\nmodels.py] as Records
+}
+
+component "Streamlit" as Streamlit
+component "Pandas" as Pandas
+component "Altair" as Altair
+
+Entry ..> App
+App ..> Page
+Page ..> Inputs
+Inputs ..> SgaInputs
+Inputs ..> Records
+Page ..> Calculations
+Page ..> Metrics
+Page ..> ViewHelpers
+Page ..> Charts
+Metrics ..> Calculations
+ViewHelpers ..> Calculations
+Calculations ..> Records
+UI ..> Streamlit
+UI ..> Pandas
+UI ..> Altair
+
+note bottom of Model
+  The calculation functions depend on model records and can be called
+  without Streamlit. Dashed arrows show software usage dependencies,
+  not runtime data flow or deployment relationships.
+end note
+@enduml

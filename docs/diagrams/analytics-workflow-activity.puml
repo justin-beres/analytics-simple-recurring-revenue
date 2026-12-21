@@ -1,0 +1,66 @@
+@startuml
+title Monthly analytics and result presentation workflow
+skinparam shadowing false
+skinparam defaultTextAlignment center
+
+start
+
+partition "Streamlit input collection" {
+  :Collect forecast duration, sales start month,
+  monthly new units, price and COGS;
+  :Collect consecutive SG&A periods;
+  :Construct frozen ModelInputs and SgaPeriod records;
+}
+
+partition "Analytical calculations" {
+  :validate_sga_periods();
+  if (Periods valid and cover forecast?) then (yes)
+    :active_units = 0; month = 1;
+    while (month <= model duration?) is (yes)
+      if (month >= sales start month?) then (yes)
+        :new_units = configured monthly new units;
+      else (no)
+        :new_units = 0;
+      endif
+      :active_units += new_units;
+      :Select SG&A for current month;
+      :sales = active_units * price;
+      :COGS = active_units * COGS per unit;
+      :gross profit = sales - COGS;
+      :EBITDA = gross profit - SG&A;
+      :Append MonthlyResult;
+      :month += 1;
+    endwhile (no)
+    :Aggregate monthly totals in groups
+    of up to 12 into AnnualResult records;
+    :Set break-even reference month
+    to the forecast end;
+    :Calculate break-even units and derive
+    the sampled unit maximum and step;
+    :Build BreakEvenResult scenario samples;
+  else (no)
+    :Raise ValueError from SG&A validation;
+    stop
+  endif
+}
+
+partition "Streamlit result presentation" {
+  :Transform monthly results to a Pandas DataFrame;
+  :Calculate and render unit-economics and
+  first EBITDA break-even metric cards;
+  :Build and render annual income statement table;
+  :Build and render monthly-profit and
+  reference-month break-even charts;
+  :Render monthly detail table;
+}
+
+stop
+
+note right
+  calculate_sustained_break_even_month() and
+  calculate_cumulative_break_even_month() exist and are
+  tested, but are not called by the current Streamlit UI.
+  This activity follows the current UI path; it contains
+  no churn, expiration, ARR or cash-collection step.
+end note
+@enduml
