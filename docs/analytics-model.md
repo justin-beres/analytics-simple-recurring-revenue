@@ -15,7 +15,7 @@ Months are integer, 1-based model periods. The UI expresses price, COGS and SG&A
 | New units per month | Units added in each month from the start month onward | 0–2,000, step 10; default 200 | `ModelInputs.monthly_new_units`. |
 | Sales price per unit | Displayed dollar price per active unit per month | $0–$200, step $1; default $40 | `ModelInputs.sales_price_per_unit`. |
 | COGS per unit | Displayed dollar cost per active unit per month | $0–$200, step $1; default $16 | `ModelInputs.cogs_per_unit`. |
-| SG&A periods | Monthly SG&A applied to an inclusive month range | UI creates consecutive six-month ranges (last range may be shorter), $0–$250,000, step $5,000. Defaults begin at $65,000 and rise by $20,000 per six-month block, capped at $250,000. | Tuple of `SgaPeriod(start_month, end_month, monthly_sga)`. `validate_sga_periods()` checks period order, adjacency, duration, finite nonnegative amounts and full forecast coverage. |
+| SG&A periods | Monthly SG&A applied to an inclusive month range | UI creates consecutive six-month ranges (last range may be shorter), $0–$250,000, step $5,000. Defaults begin at $45,000 and rise by $10,000 per six-month block, capped at $250,000. For the default 36-month model, the six period defaults are $45,000, $55,000, $65,000, $75,000, $85,000 and $95,000. | Tuple of `SgaPeriod(start_month, end_month, monthly_sga)`. `validate_sga_periods()` checks period order, adjacency, duration, finite nonnegative amounts and full forecast coverage. |
 
 The owner confirms all displayed defaults are synthetic illustrative assumptions. They are not actual company financial information. A model result is a calculated outcome under the selected assumptions, not an actual business result.
 
