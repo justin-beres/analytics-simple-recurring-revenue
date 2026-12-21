@@ -12,7 +12,7 @@ FAVICON_PATH = Path(
     r"\favicon.ico"
 )
 
-from src.recurring_sales_model.gui.streamlit.main_page_renderer import (
+from src.recurring_sales_model.gui.streamlit.main_screen.main_page_renderer import (
     render_main_page
 )
 

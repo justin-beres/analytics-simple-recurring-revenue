@@ -15,7 +15,7 @@ from src.recurring_sales_model.gui.streamlit.utils_format import (
     format_slider,
     render_styled_slider,
 )
-from src.recurring_sales_model.gui.streamlit.subsection_inputs_sga import (
+from src.recurring_sales_model.gui.streamlit.main_screen.subsection_inputs_sga import (
     render_sga_inputs,
 )
 

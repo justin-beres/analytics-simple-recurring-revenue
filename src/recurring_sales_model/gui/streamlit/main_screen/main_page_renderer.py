@@ -15,17 +15,17 @@ from src.recurring_sales_model.application.use_cases.calculations import (
     calculate_monthly_results,
     calculate_annual_results,
 )
-from src.recurring_sales_model.gui.streamlit.call_use_cases import (
+from src.recurring_sales_model.gui.streamlit.main_screen.call_use_cases import (
     build_income_statement_dataframe,
     calculate_break_even_analysis,
 )
-from src.recurring_sales_model.gui.streamlit.subsection_inputs import (
+from src.recurring_sales_model.gui.streamlit.main_screen.subsection_inputs import (
     render_inputs
 )
-from src.recurring_sales_model.gui.streamlit.subsection_out_charts import (
+from src.recurring_sales_model.gui.streamlit.main_screen.subsection_out_charts import (
     render_financial_charts
 )
-from src.recurring_sales_model.gui.streamlit.subsection_out_metric_cards import (
+from src.recurring_sales_model.gui.streamlit.main_screen.subsection_out_metric_cards import (
     render_metrics
 )
 from src.recurring_sales_model.gui.streamlit.utils_format import (
