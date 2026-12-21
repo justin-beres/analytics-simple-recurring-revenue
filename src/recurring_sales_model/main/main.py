@@ -5,6 +5,7 @@ Streamlit entry point:
 python -m streamlit run src/recurring_sales_model/main/main.py
 """
 
+from pathlib import Path
 import sys
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
