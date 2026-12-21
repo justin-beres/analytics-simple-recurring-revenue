@@ -17,8 +17,8 @@ package "Streamlit application" as UI {
   }
 
   package "Result presentation" {
-    [Metric cards\nsubsection_out_metric_cards.py] as Metrics
-    [Break-even scenario helper\ncall_use_cases.py] as ViewHelpers
+  [Grouped metric cards\nsubsection_out_metric_cards.py] as Metrics
+  [Reference break-even scenario helper\ncall_use_cases.py] as ViewHelpers
     [Charts\nsubsection_out_charts.py] as Charts
   }
 
@@ -27,7 +27,7 @@ package "Streamlit application" as UI {
 
 package "Analytical model" as Model {
   [Calculation functions\ncalculations.py] as Calculations
-  [Input and result records\nmodels.py] as Records
+  [Input and financial result records\nmodels.py] as Records
 }
 
 component "Streamlit" as Streamlit
@@ -43,7 +43,6 @@ Page ..> Calculations
 Page ..> Metrics
 Page ..> ViewHelpers
 Page ..> Charts
-Metrics ..> Calculations
 ViewHelpers ..> Calculations
 Calculations ..> Records
 UI ..> Streamlit

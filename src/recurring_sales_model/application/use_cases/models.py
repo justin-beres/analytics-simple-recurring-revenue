@@ -46,6 +46,15 @@ class BreakEvenResult:
 
 
 @dataclass(frozen=True)
+class MonthlyBreakEvenResult:
+    month: int
+    active_units: int
+    monthly_sga: float
+    break_even_units: int | None
+    ebitda: float
+
+
+@dataclass(frozen=True)
 class MonthlyResult:
     month: int
     new_units: int

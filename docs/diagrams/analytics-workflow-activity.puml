@@ -35,8 +35,13 @@ partition "Analytical calculations" {
     of up to 12 into AnnualResult records;
     :Set break-even reference month
     to the forecast end;
-    :Calculate break-even units and derive
-    the sampled unit maximum and step;
+    :Calculate reference-month break-even units and sales;
+    :Calculate first and sustained monthly EBITDA
+    break-even months;
+    :Validate monthly result count, order and SG&A;
+    :Pair each month with its active units,
+    SG&A, EBITDA and break-even unit requirement;
+    :Derive the reference scenario unit maximum and step;
     :Build BreakEvenResult scenario samples;
   else (no)
     :Raise ValueError from SG&A validation;
@@ -46,21 +51,28 @@ partition "Analytical calculations" {
 
 partition "Streamlit result presentation" {
   :Transform monthly results to a Pandas DataFrame;
-  :Calculate and render unit-economics and
-  first EBITDA break-even metric cards;
+  :Render commercial performance metrics;
+  :Render reference-month SG&A, volume and sales metrics;
+  :Render first and sustained EBITDA break-even
+  with associated active units and ending EBITDA;
   :Build and render annual income statement table;
   :Build and render monthly-profit and
-  reference-month break-even charts;
+  reference-month EBITDA-versus-volume charts;
+  :Build active-unit and monthly break-even series;
+  :Mark first and sustained break-even crossings;
+  :Render forecast active units versus
+  monthly break-even requirement;
   :Render monthly detail table;
 }
 
 stop
 
 note right
-  calculate_sustained_break_even_month() and
-  calculate_cumulative_break_even_month() exist and are
-  tested, but are not called by the current Streamlit UI.
-  This activity follows the current UI path; it contains
-  no churn, expiration, ARR or cash-collection step.
+  calculate_cumulative_break_even_month() exists and is
+  tested, but is not called by the current Streamlit UI.
+  The sustained metric applies only through the forecast end.
+  Monthly volume requirements use each month's SG&A and
+  positive unit gross profit. This activity contains no churn,
+  expiration, ARR or cash-collection step.
 end note
 @enduml

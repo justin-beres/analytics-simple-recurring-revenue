@@ -23,7 +23,7 @@ Runtime dependencies are declared in [`pyproject.toml`](pyproject.toml). Altair 
 
 ## Application flow
 
-The Streamlit interface collects inputs, calls the analytical functions, then presents metrics, charts and tables. Calculation functions and immutable input/result records are separate modules and can be invoked without the UI.
+The Streamlit interface collects inputs, calls the analytical functions, then presents commercial metrics, reference-month volume break-even, first and sustained monthly EBITDA break-even, and monthly active units against the SG&A-dependent break-even requirement. Calculation functions and immutable input/result records are separate modules and can be invoked without the UI.
 
 ![UML component diagram for the application modules and their dependencies](docs/diagrams/components.svg)
 
@@ -51,7 +51,7 @@ python -m pytest -q
 python -m pip check
 ```
 
-The accepted hardening verification recorded 29 analytical tests passing and `pip check` reporting no broken requirements. Those are historical results; the documentation-generation engagement did not rerun software tests.
+The accepted hardening verification recorded 29 analytical tests passing and `pip check` reporting no broken requirements. The current enhanced suite contains 40 analytical tests and passed during implementation verification.
 
 ## Documentation
 

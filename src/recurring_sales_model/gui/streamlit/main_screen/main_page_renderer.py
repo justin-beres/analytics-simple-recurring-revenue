@@ -10,10 +10,16 @@ from src.recurring_sales_model.application.use_cases.models import (
     MonthlyResult,
     AnnualResult,
     BreakEvenResult,
+    MonthlyBreakEvenResult,
 )
 from src.recurring_sales_model.application.use_cases.calculations import (
     calculate_monthly_results,
     calculate_annual_results,
+    calculate_break_even_units,
+    calculate_break_even_sales,
+    calculate_break_even_month,
+    calculate_sustained_break_even_month,
+    calculate_monthly_break_even_results,
 )
 from src.recurring_sales_model.gui.streamlit.main_screen.call_use_cases import (
     build_income_statement_dataframe,
@@ -92,7 +98,12 @@ def _render_outputs(
         monthly_results: tuple[MonthlyResult, ...],
         annual_results: tuple[AnnualResult, ...],
         break_even_results: tuple[BreakEvenResult, ...],
+        monthly_break_even_results: tuple[MonthlyBreakEvenResult, ...],
         reference_month: int,
+        reference_break_even_units: int | None,
+        reference_break_even_sales: float | None,
+        first_break_even_month: int | None,
+        sustained_break_even_month: int | None,
 ) -> None:
     st.divider()
     st.markdown(f"## {ICON_RESULTS} Results")
@@ -110,6 +121,10 @@ def _render_outputs(
         inputs=inputs,
         monthly_results=monthly_results,
         reference_month=reference_month,
+        reference_break_even_units=reference_break_even_units,
+        reference_break_even_sales=reference_break_even_sales,
+        first_break_even_month=first_break_even_month,
+        sustained_break_even_month=sustained_break_even_month,
     )
 
     # --- ANNUAL INCOME STATEMENT
@@ -129,7 +144,11 @@ def _render_outputs(
         inputs=inputs,
         monthly_df=monthly_df,
         break_even_results=break_even_results,
+        monthly_break_even_results=monthly_break_even_results,
         reference_month=reference_month,
+        reference_break_even_units=reference_break_even_units,
+        first_break_even_month=first_break_even_month,
+        sustained_break_even_month=sustained_break_even_month,
     )
 
     # --- MONTHLY DETAIL
@@ -162,11 +181,31 @@ def render_main_page() -> None:
 
     reference_month = inputs.model_period_months
 
+    reference_break_even_units = calculate_break_even_units(
+        inputs=inputs,
+        month=reference_month,
+    )
+    reference_break_even_sales = calculate_break_even_sales(
+        inputs=inputs,
+        month=reference_month,
+    )
+    first_break_even_month = calculate_break_even_month(
+        monthly_results
+    )
+    sustained_break_even_month = (
+        calculate_sustained_break_even_month(monthly_results)
+    )
+    monthly_break_even_results = calculate_monthly_break_even_results(
+        inputs=inputs,
+        monthly_results=monthly_results,
+    )
+
     break_even_results: tuple[BreakEvenResult, ...] = (
         calculate_break_even_analysis(
             inputs=inputs,
             monthly_results=monthly_results,
             reference_month=reference_month,
+            reference_break_even_units=reference_break_even_units,
         )
     )
 
@@ -177,5 +216,10 @@ def render_main_page() -> None:
         monthly_results=monthly_results,
         annual_results=annual_results,
         break_even_results=break_even_results,
+        monthly_break_even_results=monthly_break_even_results,
         reference_month=reference_month,
+        reference_break_even_units=reference_break_even_units,
+        reference_break_even_sales=reference_break_even_sales,
+        first_break_even_month=first_break_even_month,
+        sustained_break_even_month=sustained_break_even_month,
     )

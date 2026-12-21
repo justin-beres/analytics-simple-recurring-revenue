@@ -10,6 +10,7 @@ from src.recurring_sales_model.application.use_cases.calculations import (
     calculate_break_even_units,
     calculate_cumulative_break_even_month,
     calculate_monthly_results,
+    calculate_monthly_break_even_results,
     calculate_monthly_sga,
     calculate_sustained_break_even_month,
     validate_sga_periods,
@@ -270,3 +271,212 @@ def test_time_break_even_functions_return_none_when_no_month_reaches_break_even(
     assert calculate_break_even_month(results) is None
     assert calculate_sustained_break_even_month(results) is None
     assert calculate_cumulative_break_even_month(results) is None
+
+
+def _reference_break_even_scenario():
+    sga_amounts = (45_000, 55_000, 75_000, 85_000, 105_000, 115_000)
+    sga_periods = tuple(
+        SgaPeriod(
+            start_month=index * 6 + 1,
+            end_month=index * 6 + 6,
+            monthly_sga=amount,
+        )
+        for index, amount in enumerate(sga_amounts)
+    )
+    inputs = ModelInputs(
+        model_period_months=36,
+        sales_start_month=3,
+        monthly_new_units=200,
+        sales_price_per_unit=40,
+        cogs_per_unit=16,
+        sga_periods=sga_periods,
+    )
+    return inputs, calculate_monthly_results(inputs)
+
+
+def test_variable_sga_break_even_regression_scenario():
+    inputs, monthly = _reference_break_even_scenario()
+    comparison = calculate_monthly_break_even_results(inputs, monthly)
+
+    assert [
+        (result.month, result.break_even_units)
+        for result in comparison
+        if result.month in (1, 6, 7, 12, 13, 18, 19, 24, 25, 30, 31, 36)
+    ] == [
+        (1, 1875),
+        (6, 1875),
+        (7, 2292),
+        (12, 2292),
+        (13, 3125),
+        (18, 3125),
+        (19, 3542),
+        (24, 3542),
+        (25, 4375),
+        (30, 4375),
+        (31, 4792),
+        (36, 4792),
+    ]
+    assert [
+        (monthly[month - 1].active_units, monthly[month - 1].gross_profit,
+         monthly[month - 1].sga, monthly[month - 1].ebitda)
+        for month in (16, 17, 18, 19, 20, 21, 36)
+    ] == [
+        (2800, 67200, 75000, -7800),
+        (3000, 72000, 75000, -3000),
+        (3200, 76800, 75000, 1800),
+        (3400, 81600, 85000, -3400),
+        (3600, 86400, 85000, 1400),
+        (3800, 91200, 85000, 6200),
+        (6800, 163200, 115000, 48200),
+    ]
+
+    assert calculate_break_even_units(inputs, 36) == 4792
+    assert calculate_break_even_sales(inputs, 36) == 191680
+    assert calculate_break_even_month(monthly) == 18
+    assert calculate_sustained_break_even_month(monthly) == 20
+    assert monthly[35].gross_profit - monthly[35].sga == 48200
+    assert 4792 * inputs.gross_profit_per_unit - 115000 == 8
+
+
+def test_monthly_break_even_results_reject_incomplete_or_inconsistent_results():
+    inputs, monthly = _reference_break_even_scenario()
+
+    with pytest.raises(ValueError, match="cover the entire model duration"):
+        calculate_monthly_break_even_results(inputs, monthly[:-1])
+
+    out_of_order = (monthly[1], monthly[0], *monthly[2:])
+    with pytest.raises(ValueError, match="chronological order"):
+        calculate_monthly_break_even_results(inputs, out_of_order)
+
+    mismatched_sga = (
+        MonthlyResult(1, 0, 0, 0, 0, 0, 1, -1),
+        *monthly[1:],
+    )
+    with pytest.raises(ValueError, match="SG&A must match"):
+        calculate_monthly_break_even_results(inputs, mismatched_sga)
+
+
+@pytest.mark.parametrize("duration", [12, 24, 36, 60])
+def test_reference_month_and_monthly_break_even_results_follow_duration(duration):
+    periods = tuple(
+        SgaPeriod(start, min(start + 5, duration), 100.0)
+        for start in range(1, duration + 1, 6)
+    )
+    inputs = _inputs(
+        model_period_months=duration,
+        sales_start_month=1,
+        monthly_new_units=1,
+        sales_price_per_unit=10,
+        cogs_per_unit=0,
+        sga_periods=periods,
+    )
+    monthly = calculate_monthly_results(inputs)
+    comparison = calculate_monthly_break_even_results(inputs, monthly)
+    reference_month = inputs.model_period_months
+
+    assert reference_month == duration
+    assert comparison[-1].month == duration
+    assert comparison[-1].break_even_units == 10
+    assert monthly[-1].month == duration
+
+
+def test_constant_sga_with_increasing_units_has_matching_first_and_sustained_month():
+    inputs = _inputs(
+        model_period_months=12,
+        sales_start_month=1,
+        monthly_new_units=1,
+        sales_price_per_unit=10,
+        cogs_per_unit=0,
+        sga_periods=(SgaPeriod(1, 12, 30),),
+    )
+    monthly = calculate_monthly_results(inputs)
+
+    assert calculate_break_even_units(inputs, 12) == 3
+    assert calculate_break_even_month(monthly) == 3
+    assert calculate_sustained_break_even_month(monthly) == 3
+
+
+def test_break_even_not_reached_and_final_month_can_be_sustained():
+    no_break_even = _inputs(
+        sales_start_month=4,
+        monthly_new_units=0,
+        sga_periods=(SgaPeriod(1, 3, 10),),
+    )
+    no_break_even_results = calculate_monthly_results(no_break_even)
+    assert calculate_break_even_month(no_break_even_results) is None
+    assert calculate_sustained_break_even_month(no_break_even_results) is None
+
+    final_month = _inputs(
+        sales_start_month=3,
+        monthly_new_units=1,
+        sales_price_per_unit=10,
+        cogs_per_unit=0,
+        sga_periods=(SgaPeriod(1, 3, 10),),
+    )
+    final_results = calculate_monthly_results(final_month)
+    assert final_results[-1].ebitda == 0
+    assert calculate_break_even_month(final_results) == 3
+    assert calculate_sustained_break_even_month(final_results) == 3
+
+
+def test_zero_sga_zero_and_negative_unit_margin_preserve_existing_policy():
+    zero_margin = _inputs(
+        sales_price_per_unit=10,
+        cogs_per_unit=10,
+        sga_periods=(SgaPeriod(1, 3, 0),),
+    )
+    negative_margin = _inputs(
+        sales_price_per_unit=4,
+        cogs_per_unit=5,
+        sga_periods=(SgaPeriod(1, 3, 0),),
+    )
+
+    assert calculate_break_even_units(zero_margin, 2) == 0
+    assert calculate_break_even_sales(zero_margin, 2) == 0
+    assert calculate_break_even_units(negative_margin, 2) == 0
+    assert calculate_break_even_sales(negative_margin, 2) == 0
+
+
+def test_monthly_comparison_keeps_unreachable_volume_threshold_missing():
+    inputs = _inputs(
+        sales_price_per_unit=10,
+        cogs_per_unit=10,
+        sga_periods=(SgaPeriod(1, 3, 5),),
+    )
+    monthly = calculate_monthly_results(inputs)
+
+    comparison = calculate_monthly_break_even_results(inputs, monthly)
+
+    assert [result.break_even_units for result in comparison] == [
+        None,
+        None,
+        None,
+    ]
+
+
+def test_exact_zero_ebitda_is_break_even_and_nonpositive_margin_with_sga_is_unreachable():
+    exact = _inputs(
+        model_period_months=1,
+        sales_start_month=1,
+        monthly_new_units=1,
+        sales_price_per_unit=10,
+        cogs_per_unit=0,
+        sga_periods=(SgaPeriod(1, 1, 10),),
+    )
+    exact_results = calculate_monthly_results(exact)
+    assert exact_results[0].ebitda == 0
+    assert calculate_break_even_month(exact_results) == 1
+    assert calculate_sustained_break_even_month(exact_results) == 1
+
+    zero_margin = _inputs(
+        sales_price_per_unit=10,
+        cogs_per_unit=10,
+        sga_periods=(SgaPeriod(1, 3, 1),),
+    )
+    negative_margin = _inputs(
+        sales_price_per_unit=4,
+        cogs_per_unit=5,
+        sga_periods=(SgaPeriod(1, 3, 1),),
+    )
+    assert calculate_break_even_units(zero_margin, 1) is None
+    assert calculate_break_even_units(negative_margin, 1) is None

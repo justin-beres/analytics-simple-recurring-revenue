@@ -7,6 +7,7 @@ from src.recurring_sales_model.application.use_cases.models import (
     MonthlyResult,
     AnnualResult,
     BreakEvenResult,
+    MonthlyBreakEvenResult,
     SgaPeriod,
 )
 
@@ -250,6 +251,60 @@ def calculate_break_even_sales(
             break_even_units
             * inputs.sales_price_per_unit
     )
+
+
+def calculate_monthly_break_even_results(
+        inputs: ModelInputs,
+        monthly_results: tuple[MonthlyResult, ...],
+) -> tuple[MonthlyBreakEvenResult, ...]:
+    """Pair each forecast month with its applicable volume threshold."""
+
+    validate_sga_periods(
+        model_period_months=inputs.model_period_months,
+        sga_periods=inputs.sga_periods,
+    )
+
+    if len(monthly_results) != inputs.model_period_months:
+        raise ValueError(
+            "Monthly results must cover the entire model duration."
+        )
+
+    results: list[MonthlyBreakEvenResult] = []
+
+    for expected_month, monthly_result in enumerate(
+            monthly_results,
+            start=1,
+    ):
+        if monthly_result.month != expected_month:
+            raise ValueError(
+                "Monthly results must be in chronological order "
+                "and cover each model month exactly once."
+            )
+
+        applicable_sga = calculate_monthly_sga(
+            month=expected_month,
+            sga_periods=inputs.sga_periods,
+        )
+
+        if monthly_result.sga != applicable_sga:
+            raise ValueError(
+                "Monthly result SG&A must match the model inputs."
+            )
+
+        results.append(
+            MonthlyBreakEvenResult(
+                month=expected_month,
+                active_units=monthly_result.active_units,
+                monthly_sga=applicable_sga,
+                break_even_units=calculate_break_even_units(
+                    inputs=inputs,
+                    month=expected_month,
+                ),
+                ebitda=monthly_result.ebitda,
+            )
+        )
+
+    return tuple(results)
 
 
 def calculate_break_even_results(
